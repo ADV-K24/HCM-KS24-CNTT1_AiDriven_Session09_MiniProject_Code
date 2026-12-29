@@ -1,4 +1,5 @@
 const { listBooks } = require('./books');
+const { listOverdue } = require('./loans');
 
 const USAGE = [
   'Cách dùng:',
@@ -11,6 +12,7 @@ const USAGE = [
 function run(params) {
   const [command] = params;
   if (command === 'books') return listBooks();
+  if (command === 'overdue') return listOverdue();
   return { code: 1, errors: USAGE };
 }
 
