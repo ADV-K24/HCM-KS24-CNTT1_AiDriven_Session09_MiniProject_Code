@@ -1,5 +1,6 @@
-const { readData } = require('./store');
-const { today, daysBetween, formatDate } = require('./dates');
+const { readData, writeData } = require('./store');
+const { today, addDays, daysBetween, formatDate } = require('./dates');
+const { availableCopies } = require('./books');
 
 function isOverdue(loan, currentDate) {
   return loan.return_date === null && loan.due_date < currentDate;
@@ -21,4 +22,54 @@ function listOverdue() {
   return { code: 0, lines };
 }
 
-module.exports = { isOverdue, listOverdue };
+function nextLoanCode(loans) {
+  const maxNum = loans.reduce((max, loan) => {
+    const num = Number(String(loan.code).replace(/\D/g, '')) || 0;
+    return Math.max(max, num);
+  }, 0);
+  return `PM${String(maxNum + 1).padStart(3, '0')}`;
+}
+
+function borrowBook(bookCode, readerCode) {
+  const trimmedBook = bookCode === undefined ? '' : String(bookCode).trim();
+  const trimmedReader = readerCode === undefined ? '' : String(readerCode).trim();
+  if (!trimmedBook || !trimmedReader) {
+    return { code: 1, errors: ['Cách dùng: node src/app.js borrow <mã sách> <mã bạn đọc>'] };
+  }
+  const books = readData('books');
+  const book = books.find((b) => b.code.toUpperCase() === trimmedBook.toUpperCase());
+  if (!book) {
+    return { code: 1, errors: [`Không có sách ${trimmedBook}`] };
+  }
+  const readers = readData('readers');
+  const reader = readers.find((r) => r.code.toUpperCase() === trimmedReader.toUpperCase());
+  if (!reader) {
+    return { code: 1, errors: [`Không có bạn đọc ${trimmedReader}`] };
+  }
+  const loans = readData('loans');
+  const currentDate = today();
+  const activeLoans = loans.filter((loan) => loan.return_date === null && loan.reader === reader.code);
+  if (activeLoans.some((loan) => isOverdue(loan, currentDate))) {
+    return { code: 1, errors: [`${reader.code} có sách quá hạn, cần trả trước khi mượn`] };
+  }
+  if (activeLoans.length >= 3) {
+    return { code: 1, errors: [`${reader.code} đang mượn 3 cuốn, không mượn thêm được`] };
+  }
+  if (availableCopies(book, loans) <= 0) {
+    return { code: 1, errors: [`Sách ${book.code} đã hết bản`] };
+  }
+  const code = nextLoanCode(loans);
+  const dueDate = addDays(currentDate, 14);
+  const newLoan = {
+    code,
+    book: book.code,
+    reader: reader.code,
+    borrow_date: currentDate,
+    due_date: dueDate,
+    return_date: null,
+  };
+  writeData('loans', [...loans, newLoan]);
+  return { code: 0, lines: [`Đã tạo phiếu ${code}: ${book.code} cho ${reader.code}, hạn trả ${formatDate(dueDate)}`] };
+}
+
+module.exports = { isOverdue, listOverdue, borrowBook };
