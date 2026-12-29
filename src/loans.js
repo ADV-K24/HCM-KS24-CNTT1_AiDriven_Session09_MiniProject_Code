@@ -72,4 +72,25 @@ function borrowBook(bookCode, readerCode) {
   return { code: 0, lines: [`Đã tạo phiếu ${code}: ${book.code} cho ${reader.code}, hạn trả ${formatDate(dueDate)}`] };
 }
 
-module.exports = { isOverdue, listOverdue, borrowBook };
+function returnBook(loanCode) {
+  const trimmedCode = loanCode === undefined ? '' : String(loanCode).trim();
+  if (!trimmedCode) {
+    return { code: 1, errors: ['Cách dùng: node src/app.js return <mã phiếu>'] };
+  }
+  const loans = readData('loans');
+  const loan = loans.find((item) => item.code.toUpperCase() === trimmedCode.toUpperCase());
+  if (!loan) {
+    return { code: 1, errors: [`Không có phiếu ${trimmedCode}`] };
+  }
+  if (loan.return_date !== null) {
+    return { code: 1, errors: [`Phiếu ${loan.code} đã trả ngày ${formatDate(loan.return_date)}`] };
+  }
+  const currentDate = today();
+  const updatedLoans = loans.map((item) => (item.code === loan.code ? { ...item, return_date: currentDate } : item));
+  writeData('loans', updatedLoans);
+  const lateDays = daysBetween(loan.due_date, currentDate);
+  const suffix = lateDays > 0 ? ` (trễ ${lateDays} ngày)` : '';
+  return { code: 0, lines: [`Đã trả phiếu ${loan.code}: ${loan.book} của ${loan.reader}${suffix}`] };
+}
+
+module.exports = { isOverdue, listOverdue, borrowBook, returnBook };
