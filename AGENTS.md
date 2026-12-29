@@ -4,6 +4,7 @@
 - Chạy bộ test hợp đồng: `npm test`
 - Thử danh sách sách trên bản sao dữ liệu: `node scripts/try.js books`
 - Thử danh sách phiếu quá hạn: `node scripts/try.js overdue`
+- Thử tìm sách theo từ khóa không dấu: `node scripts/try.js search mang`
 - Thử mượn sách trên bản sao dữ liệu: `node scripts/try.js borrow <mã sách> <mã bạn đọc>`
 - Thử trả sách trên bản sao dữ liệu: `node scripts/try.js return <mã phiếu>`
 
